@@ -1796,6 +1796,65 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
     }
+    // วางตรง CONFIGURATION & CONSTANTS
+const WEB_APP_URL = 'https://script.google.com/macros/s/รหัส_DEPLOYMENT_ของคุณ/exec';
+
+// แทนที่ฟังก์ชัน callServer(fnName, arg) เดิม
+const ACTION_BY_FN = {
+  apiPing: { action: 'ping', method: 'GET' },
+  apiGetAllData: { action: 'getData', method: 'GET' },
+  apiRegister: { action: 'register', method: 'POST' },
+  apiUpdateAttendance: { action: 'updateAttendance', method: 'POST' },
+  apiDeleteRecord: { action: 'deleteRecord', method: 'POST' }
+};
+
+function callServer(fnName, arg) {
+  return new Promise((resolve, reject) => {
+    if (window.google && google.script && google.script.run) {
+      const runner = google.script.run
+        .withSuccessHandler(res => resolve(res))
+        .withFailureHandler(err => reject(new Error((err && err.message) || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์')));
+
+      if (arg !== undefined) {
+        runner[fnName](arg);
+      } else {
+        runner[fnName]();
+      }
+      return;
+    }
+
+    const cfg = ACTION_BY_FN[fnName];
+    if (!cfg) {
+      reject(new Error('ไม่พบการแมปฟังก์ชัน: ' + fnName));
+      return;
+    }
+
+    if (!WEB_APP_URL || WEB_APP_URL.includes('https://script.google.com/macros/s/AKfycbw8eW6N2Vx3PJB9nJC9Qew9B-AvcXVjBm-J38AmWpmkTKXKHai2alGYejN5QDuHB-M/exec')) {
+      reject(new Error('ยังไม่ได้ตั้งค่า WEB_APP_URL ของ Google Apps Script Web App'));
+      return;
+    }
+
+    const payload = (arg && typeof arg === 'object') ? arg : {};
+
+    if (cfg.method === 'GET') {
+      const qs = new URLSearchParams({ action: cfg.action, ...payload });
+      fetch(`${WEB_APP_URL}?${qs.toString()}`)
+        .then(res => res.json())
+        .then(resolve)
+        .catch(err => reject(new Error(err.message || 'เชื่อมต่อ Web App ไม่สำเร็จ')));
+      return;
+    }
+
+    const body = new URLSearchParams({ action: cfg.action, ...payload });
+    fetch(WEB_APP_URL, {
+      method: 'POST',
+      body
+    })
+      .then(res => res.json())
+      .then(resolve)
+      .catch(err => reject(new Error(err.message || 'ส่งข้อมูลไป Web App ไม่สำเร็จ')));
+  });
+}
   </script>
 </body>
 </html>
